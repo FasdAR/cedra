@@ -1,2 +1,7 @@
 /coverage.out
 /.DS_Store
+.codegraph
+.pi
+.superpowers
+docs
+skills-lock.json

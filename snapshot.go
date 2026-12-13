@@ -43,7 +43,7 @@ func (c *Client) syncSource(ctx context.Context, source Source) error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("HTTP status %d", resp.StatusCode)
 	}

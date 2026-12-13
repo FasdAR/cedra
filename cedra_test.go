@@ -22,7 +22,7 @@ func TestOpenAndSourceTypes(t *testing.T) {
 		source cedra.Source
 		want   []cedra.DataType
 	}{
-		{cedra.SourceIPList, []cedra.DataType{cedra.CIDR4, cedra.CIDR6, cedra.CIDRs, cedra.Domains, cedra.IPv4, cedra.IPv6, cedra.IPs}},
+		{cedra.SourceIPList, []cedra.DataType{cedra.CIDR4, cedra.CIDR6, cedra.CIDRs, cedra.Domains, cedra.IPs, cedra.IPv4, cedra.IPv6}},
 		{cedra.SourceV2Fly, []cedra.DataType{cedra.Domains}},
 	} {
 		got, err := client.SourceTypes(tc.source)

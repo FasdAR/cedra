@@ -27,7 +27,7 @@ var sourceOrder = []Source{SourceIPList, SourceV2Fly}
 
 var sources = map[Source]sourceDescriptor{
 	SourceIPList: {
-		types:    []DataType{CIDR4, CIDR6, CIDRs, Domains, IPv4, IPv6, IPs},
+		types:    []DataType{CIDR4, CIDR6, CIDRs, Domains, IPs, IPv4, IPv6},
 		filename: "iplist.json",
 		url:      "https://iplist.opencck.org/?format=json",
 		decode:   decodeIPList,

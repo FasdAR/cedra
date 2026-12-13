@@ -1,0 +1,10 @@
+{
+  "telegram.org": {"name":"telegram.org", "group":"messengers", "domains":["telegram.org", "t.me"], "ip4":["192.0.2.1"]},
+  "facebook.com": {"name":"facebook.com", "group":"messengers", "domains":["facebook.com"], "ip4":["192.0.2.2"]},
+  "discord.com": {"name":"discord.com", "group":"discord", "domains":["discord.com"]},
+  "discord.gg": {"name":"discord.gg", "group":"discord", "domains":["discord.gg"]},
+  "discord.media": {"name":"discord.media", "group":"discord", "domains":["discord.media"]},
+  "ai-one.example": {"name":"ai-one.example", "group":"ai", "domains":["ai-one.example"]},
+  "ai-two.example": {"name":"ai-two.example", "group":"ai", "domains":["ai-two.example"]},
+  "ungrouped.example": {"name":"ungrouped.example", "domains":["ungrouped.example"]}
+}

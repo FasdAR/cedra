@@ -39,8 +39,8 @@ func TestLookupOffline(t *testing.T) {
 	}{
 		{"merged by name", "discord", cedra.Domains, cedra.SourceAll, domains},
 		{"normalized subdomain", "CDN.DISCORD.COM.", cedra.Domains, cedra.SourceV2Fly, domains},
-		{"domain found in another source", "cdn.discord-alt.example", cedra.IPv4, cedra.SourceAll, []string{"192.0.2.1"}},
-		{"longest suffix", "edge.chat.discord.com", cedra.Domains, cedra.SourceAll, []string{"chat.discord.com"}},
+		{"domain found only in v2fly does not select iplist", "cdn.discord-alt.example", cedra.IPv4, cedra.SourceAll, nil},
+		{"longest suffix within each source", "edge.chat.discord.com", cedra.Domains, cedra.SourceAll, []string{"chat.discord.com", "discord.com"}},
 		{"DNS label boundary", "notdiscord.com", cedra.Domains, cedra.SourceAll, nil},
 		{"exact-only descendant", "sub.attachments.example", cedra.Domains, cedra.SourceAll, nil},
 		{"keyword is not a domain", "not-a-domain", cedra.Domains, cedra.SourceAll, nil},
@@ -59,6 +59,46 @@ func TestLookupOffline(t *testing.T) {
 			got, err := client.Lookup(tc.query, tc.kind, tc.source)
 			if err != nil || got == nil || !slices.Equal(got, tc.want) {
 				t.Fatalf("Lookup = %#v, %v; want %v", got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestLookupResolvesEachSourceIndependently(t *testing.T) {
+	dir := t.TempDir()
+	client := fixtureClient(t, dir, map[cedra.Source]fixtureResponse{
+		cedra.SourceIPList: {200, readFile(t, "testdata/lookup-iplist.json")},
+		cedra.SourceV2Fly:  {200, readFile(t, "testdata/lookup-v2fly.yml")},
+	})
+	if err := client.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	client = reopen(t, dir)
+	telegram := []string{"t.me", "telegram.org"}
+	discord := []string{"discord.com", "discord.gg", "discord.media"}
+	for _, tc := range []struct {
+		query  string
+		source cedra.Source
+		kind   cedra.DataKind
+		want   []string
+	}{
+		{"telegram", cedra.SourceIPList, cedra.Domains, telegram},
+		{"telegram.org", cedra.SourceIPList, cedra.Domains, telegram},
+		{"cdn.telegram.org", cedra.SourceIPList, cedra.Domains, telegram},
+		{"telegram.org", cedra.SourceV2Fly, cedra.Domains, []string{"t.me"}},
+		{"telegram.org", cedra.SourceAll, cedra.Domains, telegram},
+		{"telegram", cedra.SourceAll, cedra.IPs, []string{"192.0.2.1"}},
+		{"messengers", cedra.SourceIPList, cedra.Domains, []string{"facebook.com", "t.me", "telegram.org"}},
+		{"discord", cedra.SourceIPList, cedra.Domains, discord},
+		{"DISCORD.COM.", cedra.SourceAll, cedra.Domains, discord},
+		{"ai", cedra.SourceV2Fly, cedra.Domains, nil},
+		{"ai", cedra.SourceAll, cedra.Domains, []string{"ai-one.example", "ai-two.example"}},
+		{"nottelegram", cedra.SourceIPList, cedra.Domains, nil},
+	} {
+		t.Run(tc.query+"/"+string(tc.source)+"/"+string(tc.kind), func(t *testing.T) {
+			got, err := client.Lookup(tc.query, tc.kind, tc.source)
+			if err != nil || !slices.Equal(got, tc.want) {
+				t.Fatalf("Lookup = %v, %v; want %v", got, err, tc.want)
 			}
 		})
 	}
@@ -86,6 +126,22 @@ func TestLookupReadsUpdatedSnapshot(t *testing.T) {
 	checkDomains([]string{"new.discord.com"})
 }
 
+func TestSourceServicesListsIPListGroupsAndSites(t *testing.T) {
+	dir := t.TempDir()
+	client := fixtureClient(t, dir, map[cedra.Source]fixtureResponse{
+		cedra.SourceIPList: {200, readFile(t, "testdata/lookup-iplist.json")},
+		cedra.SourceV2Fly:  {200, readFile(t, "testdata/lookup-v2fly.yml")},
+	})
+	if err := client.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := reopen(t, dir).SourceServices(cedra.SourceIPList)
+	want := []string{"ai", "ai-one.example", "ai-two.example", "discord", "discord.com", "discord.gg", "discord.media", "facebook.com", "messengers", "telegram.org", "ungrouped.example"}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("SourceServices = %v, %v; want %v", got, err, want)
+	}
+}
+
 func TestPublicDiscovery(t *testing.T) {
 	dir := syncFixtures(t)
 	client := reopen(t, dir)
@@ -93,7 +149,9 @@ func TestPublicDiscovery(t *testing.T) {
 		source cedra.Source
 		want   []string
 	}{
-		{cedra.SourceIPList, []string{"discord"}}, {cedra.SourceV2Fly, []string{"discord", "other"}},
+		{cedra.SourceIPList, []string{"discord", "discord.com"}},
+		{cedra.SourceV2Fly, []string{"discord", "other"}},
+		{cedra.SourceAll, []string{"discord", "discord.com", "other"}},
 	} {
 		got, err := client.SourceServices(tc.source)
 		if err != nil || !slices.Equal(got, tc.want) {
@@ -107,7 +165,7 @@ func TestPublicDiscovery(t *testing.T) {
 	}{
 		{"discord", cedra.SourceAll, []cedra.DataKind{cedra.CIDR4, cedra.CIDR6, cedra.CIDRs, cedra.Domains, cedra.IPs, cedra.IPv4, cedra.IPv6}},
 		{"discord", cedra.SourceV2Fly, []cedra.DataKind{cedra.Domains}},
-		{"chat.discord.com", cedra.SourceAll, []cedra.DataKind{cedra.Domains}},
+		{"chat.discord.com", cedra.SourceAll, []cedra.DataKind{cedra.CIDR4, cedra.CIDR6, cedra.CIDRs, cedra.Domains, cedra.IPs, cedra.IPv4, cedra.IPv6}},
 		{"unknown", cedra.SourceAll, nil},
 	} {
 		got, err := client.ServiceTypes(tc.query, tc.source)
@@ -115,10 +173,10 @@ func TestPublicDiscovery(t *testing.T) {
 			t.Fatalf("ServiceTypes(%q, %q) = %v, %v; want %v", tc.query, tc.source, got, err, tc.want)
 		}
 	}
+	if _, err := client.SourceServices(""); !errors.Is(err, cedra.ErrUnknownSource) {
+		t.Errorf("SourceServices with empty source: %v", err)
+	}
 	for _, source := range []cedra.Source{"", cedra.SourceAll} {
-		if _, err := client.SourceServices(source); !errors.Is(err, cedra.ErrUnknownSource) {
-			t.Errorf("SourceServices(%q): %v", source, err)
-		}
 		if _, err := client.SourceTypes(source); !errors.Is(err, cedra.ErrUnknownSource) {
 			t.Errorf("SourceTypes(%q): %v", source, err)
 		}
@@ -142,6 +200,9 @@ func TestPublicDiscovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	client = reopen(t, dir)
+	if _, err := client.SourceServices(cedra.SourceAll); !errors.Is(err, cedra.ErrSnapshotMissing) {
+		t.Errorf("SourceServices with missing v2fly snapshot: %v", err)
+	}
 	if _, err := client.Lookup("discord", cedra.Domains, cedra.SourceAll); !errors.Is(err, cedra.ErrSnapshotMissing) {
 		t.Errorf("missing v2fly snapshot: %v", err)
 	}

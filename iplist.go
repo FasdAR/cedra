@@ -17,6 +17,11 @@ type iplistSite struct {
 	CIDR6   []string `json:"cidr6"`
 }
 
+type iplistRecord struct {
+	name string
+	data serviceRecord
+}
+
 func decodeIPList(data []byte) (*snapshot, error) {
 	var sites map[string]iplistSite
 	if err := json.Unmarshal(data, &sites); err != nil {
@@ -25,7 +30,7 @@ func decodeIPList(data []byte) (*snapshot, error) {
 	if sites == nil {
 		return nil, fmt.Errorf("expected an object of sites")
 	}
-	result := &snapshot{services: make(map[string]serviceRecord)}
+	result := &snapshot{siteGroups: make(map[string][]iplistRecord)}
 	for key, site := range sites {
 		name := normalizeDomain(site.Name)
 		if name == "" {
@@ -38,11 +43,10 @@ func decodeIPList(data []byte) (*snapshot, error) {
 		if group == "" {
 			group = name
 		}
-		record, ok := result.services[group]
-		if !ok {
-			record.values = make(map[DataKind][]string)
+		record := serviceRecord{
+			values: make(map[DataKind][]string),
+			rules:  []domainRule{{name: name, suffix: true}},
 		}
-		record.rules = append(record.rules, domainRule{name: name, suffix: true})
 		for _, domain := range site.Domains {
 			record.addDomain(domain, true)
 		}
@@ -50,9 +54,57 @@ func decodeIPList(data []byte) (*snapshot, error) {
 		record.addAddresses(IPv6, site.IPv6)
 		record.addPrefixes(CIDR4, site.CIDR4)
 		record.addPrefixes(CIDR6, site.CIDR6)
-		result.services[group] = record
+		result.siteGroups[group] = append(result.siteGroups[group], iplistRecord{name: name, data: record})
 	}
 	return result, nil
+}
+
+func lookupIPList(snap *snapshot, query string) []serviceRecord {
+	if sites, ok := snap.siteGroups[query]; ok {
+		return appendSiteRecords(nil, sites)
+	}
+
+	var records []serviceRecord
+	groups := make(map[string]struct{})
+	best := 0
+	short := withoutZone(query) == query
+	for group, sites := range snap.siteGroups {
+		for _, site := range sites {
+			var score int
+			switch {
+			case short && withoutZone(site.name) == query:
+				score = 1
+			case !short && site.name == query:
+				score = len(query) + 1 // Exact site name takes precedence over a domain alias.
+			case !short:
+				score = site.data.domainMatchLength(query)
+			}
+			if score == 0 || score < best {
+				continue
+			}
+			if score > best {
+				best = score
+				records = records[:0]
+				clear(groups)
+			}
+			if group == withoutZone(site.name) {
+				if _, added := groups[group]; !added {
+					records = appendSiteRecords(records, sites)
+					groups[group] = struct{}{}
+				}
+			} else {
+				records = append(records, site.data)
+			}
+		}
+	}
+	return records
+}
+
+func appendSiteRecords(records []serviceRecord, sites []iplistRecord) []serviceRecord {
+	for _, site := range sites {
+		records = append(records, site.data)
+	}
+	return records
 }
 
 func (r *serviceRecord) addAddresses(kind DataKind, values []string) {

@@ -47,13 +47,9 @@ func (c *Client) syncSource(ctx context.Context, source Source) error {
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("HTTP status %d", resp.StatusCode)
 	}
-	const maxSnapshotBytes = 128 << 20 // The current iplist JSON is about 48 MB.
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxSnapshotBytes+1))
+	data, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return fmt.Errorf("download snapshot: %w", err)
-	}
-	if len(data) > maxSnapshotBytes {
-		return fmt.Errorf("snapshot exceeds %d bytes", maxSnapshotBytes)
 	}
 	if _, err := desc.decode(data); err != nil {
 		return fmt.Errorf("decode snapshot: %w", err)

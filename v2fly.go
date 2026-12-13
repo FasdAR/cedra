@@ -49,3 +49,31 @@ func decodeV2Fly(data []byte) (*snapshot, error) {
 	}
 	return result, nil
 }
+
+func lookupV2Fly(snap *snapshot, query string) []serviceRecord {
+	if record, ok := snap.services[query]; ok {
+		return []serviceRecord{record}
+	}
+	name := withoutZone(query)
+	if name == query {
+		return nil // An unqualified name must match a list name exactly.
+	}
+	if record, ok := snap.services[name]; ok {
+		return []serviceRecord{record}
+	}
+
+	var records []serviceRecord
+	best := 0
+	for _, record := range snap.services {
+		score := record.domainMatchLength(query)
+		if score == 0 || score < best {
+			continue
+		}
+		if score > best {
+			best = score
+			records = records[:0]
+		}
+		records = append(records, record)
+	}
+	return records
+}

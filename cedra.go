@@ -19,7 +19,7 @@ const (
 	SourceIPList Source = "iplist"
 	SourceV2Fly  Source = "v2fly"
 
-	// SourceAll searches every built-in source in Lookup and ServiceTypes.
+	// SourceAll searches every built-in source in Lookup, SourceServices, and ServiceTypes.
 	SourceAll Source = "all"
 )
 

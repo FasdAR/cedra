@@ -7,10 +7,12 @@ type sourceDescriptor struct {
 	filename string
 	url      string
 	decode   func([]byte) (*snapshot, error)
+	lookup   func(*snapshot, string) []serviceRecord
 }
 
 type snapshot struct {
-	services map[string]serviceRecord
+	services   map[string]serviceRecord
+	siteGroups map[string][]iplistRecord
 }
 
 type serviceRecord struct {
@@ -31,17 +33,28 @@ var sources = map[Source]sourceDescriptor{
 		filename: "iplist.json",
 		url:      "https://iplist.opencck.org/?format=json",
 		decode:   decodeIPList,
+		lookup:   lookupIPList,
 	},
 	SourceV2Fly: {
 		types:    []DataKind{Domains},
 		filename: "v2fly.yml",
 		url:      "https://github.com/v2fly/domain-list-community/releases/latest/download/dlc.dat_plain.yml",
 		decode:   decodeV2Fly,
+		lookup:   lookupV2Fly,
 	},
 }
 
 func normalizeDomain(value string) string {
 	return strings.ToLower(strings.TrimSuffix(strings.TrimSpace(value), "."))
+}
+
+// withoutZone removes the final DNS label, e.g. telegram.org → telegram.
+// This is a name lookup hint, not a way to identify a registrable domain.
+func withoutZone(domain string) string {
+	if dot := strings.LastIndexByte(domain, '.'); dot > 0 {
+		return domain[:dot]
+	}
+	return domain
 }
 
 func (r *serviceRecord) addDomain(value string, suffix bool) {

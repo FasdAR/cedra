@@ -25,9 +25,15 @@ if err != nil {
 fmt.Println(domains)
 ```
 
-On subsequent runs, call `Open` with the same directory and then `Lookup` directly. `SourceTypes` lists a source's capabilities even before syncing. `SourceServices` lists service names in a local snapshot, while `ServiceTypes` lists the types actually available for a particular service name or domain. Use `SourceAll` with `Lookup` or `ServiceTypes` to search all sources; an empty source is invalid. `SourceTypes` and `SourceServices` require a specific source.
+On subsequent runs, call `Open` with the same directory and then `Lookup` directly. `SourceTypes` lists a source's capabilities even before syncing. `SourceServices` returns one sorted, deduplicated list: iplist group and site names (such as `discord` and `discord.com`), or v2fly list names. `ServiceTypes` lists the types actually available for a particular service name or domain. Use `SourceAll` with `Lookup`, `SourceServices`, or `ServiceTypes` to search all sources; an empty source is invalid. Only `SourceTypes` requires a specific source.
 
-The `DataKind` constants are `Domains`, `IPv4`, `IPv6`, `CIDR4`, `CIDR6`, `IPs` (both address families), and `CIDRs` (both prefix families). Queries try a service name first and then the most specific known domain match. Results are sorted and deduplicated and contain no source metadata. Different overlapping prefixes remain distinct.
+The `DataKind` constants are `Domains`, `IPv4`, `IPv6`, `CIDR4`, `CIDR6`, `IPs` (both address families), and `CIDRs` (both prefix families). Results are sorted and deduplicated and contain no source metadata. Different overlapping prefixes remain distinct.
+
+Each source resolves a query independently:
+
+- **iplist:** An exact group name returns all sites in the group. Otherwise, a short name matches site names without their final DNS label, and a domain query prefers an exact site name before the most specific known domain match. A match expands to its full group only when the site's name without its final label equals the group name. For example, `discord.com` can select the `discord` group, but `telegram` and `telegram.org` select only the `telegram.org` site, not its `messengers` group.
+- **v2fly:** A short name must match a list name exactly. A domain can match a list name after removing its final DNS label (`telegram.org` → `telegram`), or fall back to the most specific known domain rules if no such list exists.
+- **SourceAll:** Combines the independent matches. A match in one source does not select or suppress records in another source.
 
 `Sync` stores the upstream responses unchanged as `iplist.json` and `v2fly.yml` and replaces each file independently after validation. If one update fails, its previous file stays usable, but the other source may still update. Missing required snapshots return `ErrSnapshotMissing`; a valid lookup with no matching data returns an empty list. `Lookup`, `SourceServices`, and `ServiceTypes` read and parse the relevant local files on each call. There is no in-memory cache to refresh after another client updates the files.
 

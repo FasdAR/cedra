@@ -33,16 +33,30 @@ func (c *Client) Lookup(name string, kind DataKind, source Source) ([]string, er
 	return sortedKeys(unique), nil
 }
 
-// SourceServices returns the sorted names in the specified source's local snapshot.
+// SourceServices returns sorted, unique service names. Use SourceAll to combine
+// iplist group and site names with v2fly list names.
 func (c *Client) SourceServices(source Source) ([]string, error) {
-	if _, ok := sources[source]; !ok {
-		return nil, fmt.Errorf("%w: %q", ErrUnknownSource, source)
-	}
-	snap, err := c.loadSnapshot(source)
+	selected, err := selectSources(source)
 	if err != nil {
 		return nil, err
 	}
-	return sortedKeys(snap.services), nil
+	names := make(map[string]struct{})
+	for _, id := range selected {
+		snap, err := c.loadSnapshot(id)
+		if err != nil {
+			return nil, err
+		}
+		for name := range snap.services {
+			names[name] = struct{}{}
+		}
+		for group, sites := range snap.siteGroups {
+			names[group] = struct{}{}
+			for _, site := range sites {
+				names[site.name] = struct{}{}
+			}
+		}
+	}
+	return sortedKeys(names), nil
 }
 
 // ServiceTypes returns the sorted types with available data for a service name or domain.
@@ -71,62 +85,43 @@ func (c *Client) ServiceTypes(name string, source Source) ([]DataKind, error) {
 }
 
 func (c *Client) findRecords(query string, source Source) ([]serviceRecord, error) {
-	name := strings.ToLower(strings.TrimSpace(query))
-	domain := normalizeDomain(query)
-	if domain == "" {
+	query = normalizeDomain(query)
+	if query == "" {
 		return nil, fmt.Errorf("%w: service name or domain required", ErrInvalidQuery)
 	}
-	selected := sourceOrder
-	if source != SourceAll {
-		if _, ok := sources[source]; !ok {
-			return nil, fmt.Errorf("%w: %q", ErrUnknownSource, source)
-		}
-		selected = []Source{source}
+	selected, err := selectSources(source)
+	if err != nil {
+		return nil, err
 	}
-	snapshots := make([]*snapshot, 0, len(selected))
+	var records []serviceRecord
 	for _, id := range selected {
 		snap, err := c.loadSnapshot(id)
 		if err != nil {
 			return nil, err
 		}
-		snapshots = append(snapshots, snap)
-	}
-	names := resolveNames(snapshots, name, domain)
-	var records []serviceRecord
-	for _, snap := range snapshots {
-		for resolved := range names {
-			if record, ok := snap.services[resolved]; ok {
-				records = append(records, record)
-			}
-		}
+		records = append(records, sources[id].lookup(snap, query)...)
 	}
 	return records, nil
 }
 
-func resolveNames(snapshots []*snapshot, name, domain string) map[string]struct{} {
-	for _, snap := range snapshots {
-		if _, ok := snap.services[name]; ok {
-			return map[string]struct{}{name: {}}
-		}
+func selectSources(source Source) ([]Source, error) {
+	if source == SourceAll {
+		return sourceOrder, nil
 	}
-	matches := make(map[string]struct{})
+	if _, ok := sources[source]; !ok {
+		return nil, fmt.Errorf("%w: %q", ErrUnknownSource, source)
+	}
+	return []Source{source}, nil
+}
+
+func (r serviceRecord) domainMatchLength(domain string) int {
 	longest := 0
-	for _, snap := range snapshots {
-		for service, record := range snap.services {
-			for _, rule := range record.rules {
-				size := len(rule.name)
-				if size < longest || !rule.matches(domain) {
-					continue
-				}
-				if size > longest {
-					clear(matches)
-					longest = size
-				}
-				matches[service] = struct{}{}
-			}
+	for _, rule := range r.rules {
+		if len(rule.name) > longest && rule.matches(domain) {
+			longest = len(rule.name)
 		}
 	}
-	return matches
+	return longest
 }
 
 func (r domainRule) matches(domain string) bool {

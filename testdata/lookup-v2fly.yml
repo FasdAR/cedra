@@ -1,0 +1,14 @@
+lists:
+  - name: "telegram"
+    length: 1
+    rules:
+      - "domain:t.me"
+  - name: "discord"
+    length: 1
+    rules:
+      - "domain:discord.com"
+  - name: "category-messengers"
+    length: 2
+    rules:
+      - "domain:telegram.org"
+      - "domain:facebook.com"

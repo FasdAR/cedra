@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cedra"
+	"github.com/FasdAR/cedra"
 )
 
 type fixtureResponse struct {

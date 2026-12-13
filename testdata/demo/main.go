@@ -1,9 +1,10 @@
 package main
 
 import (
-	"cedra"
 	"fmt"
 	"log"
+
+	"github.com/FasdAR/cedra"
 )
 
 func main() {

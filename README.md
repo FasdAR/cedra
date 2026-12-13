@@ -2,7 +2,15 @@
 
 Cedra is a Go library for looking up service domains, IP addresses, and CIDR prefixes offline. It gets domains and networks from [iplist](https://github.com/rekryt/iplist), and domains from [v2fly/domain-list-community](https://github.com/v2fly/domain-list-community).
 
-Requires Go 1.25 or newer. The local module path `cedra` is provisional and must be replaced with a canonical module path before publishing for use by external Go modules.
+Requires Go 1.25 or newer.
+
+## Installation
+
+```sh
+go get github.com/FasdAR/cedra
+```
+
+Import the package as `github.com/FasdAR/cedra`.
 
 ## Usage
 

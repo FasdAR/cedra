@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"cedra"
+	"github.com/FasdAR/cedra"
 )
 
 func reopen(t *testing.T, dir string) *cedra.Client {

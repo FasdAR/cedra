@@ -1,4 +1,4 @@
-module cedra
+module github.com/FasdAR/cedra
 
 go 1.25.0
 

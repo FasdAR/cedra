@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"cedra"
+	"github.com/FasdAR/cedra"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)

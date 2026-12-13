@@ -2,6 +2,8 @@
 /.DS_Store
 .codegraph
 .pi
-.superpowers
-docs
-skills-lock.json
+/.superpowers/
+/docs/
+/testdata/coverage.out
+/skills-lock.json
+/tech_spec_init.md

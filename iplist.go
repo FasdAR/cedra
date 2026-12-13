@@ -40,7 +40,7 @@ func decodeIPList(data []byte) (*snapshot, error) {
 		}
 		record, ok := result.services[group]
 		if !ok {
-			record.values = make(map[DataType][]string)
+			record.values = make(map[DataKind][]string)
 		}
 		record.rules = append(record.rules, domainRule{name: name, suffix: true})
 		for _, domain := range site.Domains {
@@ -55,7 +55,7 @@ func decodeIPList(data []byte) (*snapshot, error) {
 	return result, nil
 }
 
-func (r *serviceRecord) addAddresses(kind DataType, values []string) {
+func (r *serviceRecord) addAddresses(kind DataKind, values []string) {
 	for _, value := range values {
 		addr, err := netip.ParseAddr(strings.TrimSpace(value))
 		if err == nil && addr.Zone() == "" && addr.Is4() == (kind == IPv4) {
@@ -64,7 +64,7 @@ func (r *serviceRecord) addAddresses(kind DataType, values []string) {
 	}
 }
 
-func (r *serviceRecord) addPrefixes(kind DataType, values []string) {
+func (r *serviceRecord) addPrefixes(kind DataKind, values []string) {
 	for _, value := range values {
 		prefix, err := netip.ParsePrefix(strings.TrimSpace(value))
 		if err == nil && prefix.Addr().Is4() == (kind == CIDR4) {

@@ -16,7 +16,7 @@ Cedra — Go-библиотека для поиска доменов, IP-адр�
 Перед отправкой изменений запусти:
 
 ```sh
-go test ./... -coverprofile=coverage.out
+go test ./... -coverprofile=testdata/coverage.out
 go test -race ./...
 golangci-lint run
 ```

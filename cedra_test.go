@@ -20,10 +20,10 @@ func TestOpenAndSourceTypes(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		source cedra.Source
-		want   []cedra.DataType
+		want   []cedra.DataKind
 	}{
-		{cedra.SourceIPList, []cedra.DataType{cedra.CIDR4, cedra.CIDR6, cedra.CIDRs, cedra.Domains, cedra.IPs, cedra.IPv4, cedra.IPv6}},
-		{cedra.SourceV2Fly, []cedra.DataType{cedra.Domains}},
+		{cedra.SourceIPList, []cedra.DataKind{cedra.CIDR4, cedra.CIDR6, cedra.CIDRs, cedra.Domains, cedra.IPs, cedra.IPv4, cedra.IPv6}},
+		{cedra.SourceV2Fly, []cedra.DataKind{cedra.Domains}},
 	} {
 		got, err := client.SourceTypes(tc.source)
 		if err != nil || !slices.Equal(got, tc.want) {

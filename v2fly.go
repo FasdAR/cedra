@@ -35,7 +35,7 @@ func decodeV2Fly(data []byte) (*snapshot, error) {
 		}
 		record, ok := result.services[name]
 		if !ok {
-			record.values = make(map[DataType][]string)
+			record.values = make(map[DataKind][]string)
 		}
 		for _, rule := range list.Rules {
 			kind, value, _ := strings.Cut(rule, ":")

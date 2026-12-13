@@ -55,19 +55,15 @@ func (c *Client) syncSource(ctx context.Context, source Source) error {
 	if len(data) > maxSnapshotBytes {
 		return fmt.Errorf("snapshot exceeds %d bytes", maxSnapshotBytes)
 	}
-	decoded, err := desc.decode(data)
-	if err != nil {
+	if _, err := desc.decode(data); err != nil {
 		return fmt.Errorf("decode snapshot: %w", err)
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if err := replaceFile(filepath.Join(c.dir, desc.filename), data); err != nil {
 		return fmt.Errorf("store snapshot: %w", err)
 	}
-	c.snapshots[source] = decoded
 	return nil
 }
 
@@ -85,11 +81,6 @@ func replaceFile(path string, data []byte) error {
 }
 
 func (c *Client) loadSnapshot(source Source) (*snapshot, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if cached := c.snapshots[source]; cached != nil {
-		return cached, nil
-	}
 	desc := sources[source]
 	data, err := os.ReadFile(filepath.Join(c.dir, desc.filename))
 	if errors.Is(err, os.ErrNotExist) {
@@ -102,6 +93,5 @@ func (c *Client) loadSnapshot(source Source) (*snapshot, error) {
 	if err != nil {
 		return nil, fmt.Errorf("decode %s snapshot: %w", source, err)
 	}
-	c.snapshots[source] = decoded
 	return decoded, nil
 }

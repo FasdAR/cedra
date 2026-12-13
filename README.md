@@ -17,25 +17,25 @@ if err := client.Sync(ctx); err != nil {
     return err
 }
 
-// An empty source searches both sources. Use SourceIPList or SourceV2Fly to filter.
-domains, err := client.Lookup("discord", cedra.Domains, "")
+// SourceAll searches both sources. Use SourceIPList or SourceV2Fly to filter.
+domains, err := client.Lookup("discord", cedra.Domains, cedra.SourceAll)
 if err != nil {
     return err
 }
 fmt.Println(domains)
 ```
 
-On subsequent runs, call `Open` with the same directory and then `Lookup` directly. `SourceTypes` lists a source's capabilities even before syncing. `SourceServices` lists service names in a local snapshot, while `ServiceTypes` lists the types actually available for a particular service name or domain.
+On subsequent runs, call `Open` with the same directory and then `Lookup` directly. `SourceTypes` lists a source's capabilities even before syncing. `SourceServices` lists service names in a local snapshot, while `ServiceTypes` lists the types actually available for a particular service name or domain. Use `SourceAll` with `Lookup` or `ServiceTypes` to search all sources; an empty source is invalid. `SourceTypes` and `SourceServices` require a specific source.
 
-Types are `Domains`, `IPv4`, `IPv6`, `CIDR4`, `CIDR6`, `IPs` (both address families), and `CIDRs` (both prefix families). Queries try a service name first and then the most specific known domain match. Results are sorted and deduplicated and contain no source metadata. Different overlapping prefixes remain distinct.
+The `DataKind` constants are `Domains`, `IPv4`, `IPv6`, `CIDR4`, `CIDR6`, `IPs` (both address families), and `CIDRs` (both prefix families). Queries try a service name first and then the most specific known domain match. Results are sorted and deduplicated and contain no source metadata. Different overlapping prefixes remain distinct.
 
-`Sync` stores the upstream responses unchanged as `iplist.json` and `v2fly.yml` and replaces each file independently after validation. If one update fails, its previous file stays usable, but the other source may still update. Missing required snapshots return `ErrSnapshotMissing`; a valid lookup with no matching data returns an empty list. A client caches loaded snapshots in memory; reopen it to see files changed by another client or process.
+`Sync` stores the upstream responses unchanged as `iplist.json` and `v2fly.yml` and replaces each file independently after validation. If one update fails, its previous file stays usable, but the other source may still update. Missing required snapshots return `ErrSnapshotMissing`; a valid lookup with no matching data returns an empty list. `Lookup`, `SourceServices`, and `ServiceTypes` read and parse the relevant local files on each call. There is no in-memory cache to refresh after another client updates the files.
 
 ## Checks
 
 ```sh
-go test ./... -coverprofile=coverage.out
-go tool cover -func=coverage.out
+go test ./... -coverprofile=testdata/coverage.out
+go tool cover -func=testdata/coverage.out
 go test -race ./...
 golangci-lint run
 ```

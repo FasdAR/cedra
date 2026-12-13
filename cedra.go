@@ -12,25 +12,28 @@ import (
 	"time"
 )
 
-// Source identifies a built-in data source.
+// Source selects a built-in data source or all sources for a query.
 type Source string
 
 const (
 	SourceIPList Source = "iplist"
 	SourceV2Fly  Source = "v2fly"
+
+	// SourceAll searches every built-in source in Lookup and ServiceTypes.
+	SourceAll Source = "all"
 )
 
-// DataType selects the kind of value to return.
-type DataType string
+// DataKind selects the kind of value to return.
+type DataKind string
 
 const (
-	Domains DataType = "domains"
-	IPv4    DataType = "ipv4"
-	IPv6    DataType = "ipv6"
-	CIDR4   DataType = "cidr4"
-	CIDR6   DataType = "cidr6"
-	IPs     DataType = "ips"
-	CIDRs   DataType = "cidrs"
+	Domains DataKind = "domains"
+	IPv4    DataKind = "ipv4"
+	IPv6    DataKind = "ipv6"
+	CIDR4   DataKind = "cidr4"
+	CIDR6   DataKind = "cidr6"
+	IPs     DataKind = "ips"
+	CIDRs   DataKind = "cidrs"
 )
 
 // Sentinel errors support classification with errors.Is.
@@ -51,8 +54,6 @@ type Client struct {
 	dir        string
 	httpClient *http.Client
 	syncMu     sync.Mutex
-	mu         sync.Mutex
-	snapshots  map[Source]*snapshot
 }
 
 // Open prepares a client without reading the snapshots or using the network.
@@ -68,11 +69,11 @@ func Open(opts Options) (*Client, error) {
 	if client == nil {
 		client = &http.Client{Timeout: 2 * time.Minute}
 	}
-	return &Client{dir: dir, httpClient: client, snapshots: make(map[Source]*snapshot)}, nil
+	return &Client{dir: dir, httpClient: client}, nil
 }
 
 // SourceTypes returns the sorted capabilities of a source without reading a snapshot.
-func (*Client) SourceTypes(source Source) ([]DataType, error) {
+func (*Client) SourceTypes(source Source) ([]DataKind, error) {
 	descriptor, ok := sources[source]
 	if !ok {
 		return nil, fmt.Errorf("%w: %q", ErrUnknownSource, source)

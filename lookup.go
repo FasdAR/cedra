@@ -6,17 +6,17 @@ import (
 	"strings"
 )
 
-// Lookup returns sorted, unique values for a service name or domain. An empty source searches all sources.
-func (c *Client) Lookup(name string, dataType DataType, source Source) ([]string, error) {
-	kinds := []DataType{dataType}
-	switch dataType {
+// Lookup returns sorted, unique values for a service name or domain. Use SourceAll to search all sources.
+func (c *Client) Lookup(name string, kind DataKind, source Source) ([]string, error) {
+	kinds := []DataKind{kind}
+	switch kind {
 	case Domains, IPv4, IPv6, CIDR4, CIDR6:
 	case IPs:
-		kinds = []DataType{IPv4, IPv6}
+		kinds = []DataKind{IPv4, IPv6}
 	case CIDRs:
-		kinds = []DataType{CIDR4, CIDR6}
+		kinds = []DataKind{CIDR4, CIDR6}
 	default:
-		return nil, fmt.Errorf("%w: unknown data type %q", ErrInvalidQuery, dataType)
+		return nil, fmt.Errorf("%w: unknown data type %q", ErrInvalidQuery, kind)
 	}
 	records, err := c.findRecords(name, source)
 	if err != nil {
@@ -46,13 +46,13 @@ func (c *Client) SourceServices(source Source) ([]string, error) {
 }
 
 // ServiceTypes returns the sorted types with available data for a service name or domain.
-// An empty source searches all sources.
-func (c *Client) ServiceTypes(name string, source Source) ([]DataType, error) {
+// Use SourceAll to search all sources.
+func (c *Client) ServiceTypes(name string, source Source) ([]DataKind, error) {
 	records, err := c.findRecords(name, source)
 	if err != nil {
 		return nil, err
 	}
-	available := make(map[DataType]struct{})
+	available := make(map[DataKind]struct{})
 	for _, record := range records {
 		for kind, values := range record.values {
 			if len(values) == 0 {
@@ -77,7 +77,7 @@ func (c *Client) findRecords(query string, source Source) ([]serviceRecord, erro
 		return nil, fmt.Errorf("%w: service name or domain required", ErrInvalidQuery)
 	}
 	selected := sourceOrder
-	if source != "" {
+	if source != SourceAll {
 		if _, ok := sources[source]; !ok {
 			return nil, fmt.Errorf("%w: %q", ErrUnknownSource, source)
 		}

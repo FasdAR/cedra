@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -49,6 +50,9 @@ type Options struct {
 type Client struct {
 	dir        string
 	httpClient *http.Client
+	syncMu     sync.Mutex
+	mu         sync.Mutex
+	snapshots  map[Source]*snapshot
 }
 
 // Open prepares a client without reading the snapshots or using the network.
@@ -64,7 +68,7 @@ func Open(opts Options) (*Client, error) {
 	if client == nil {
 		client = &http.Client{Timeout: 2 * time.Minute}
 	}
-	return &Client{dir: dir, httpClient: client}, nil
+	return &Client{dir: dir, httpClient: client, snapshots: make(map[Source]*snapshot)}, nil
 }
 
 // SourceTypes returns the sorted capabilities of a source without reading a snapshot.

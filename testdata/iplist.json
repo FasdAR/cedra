@@ -1,0 +1,15 @@
+{
+  "discord.com": {
+    "name": "discord.com",
+    "group": "discord",
+    "domains": ["Discord.COM"],
+    "dns": ["127.0.0.1"],
+    "timeout": 3600,
+    "ip4": ["192.0.2.1"],
+    "ip6": ["2001:0db8::1", "2001:db8::1"],
+    "cidr4": ["192.0.2.9/24", "192.0.2.0/24", "192.0.2.0/25"],
+    "cidr6": ["2001:db8::/32"],
+    "external": {},
+    "replace": {}
+  }
+}

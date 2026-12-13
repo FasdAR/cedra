@@ -1,0 +1,13 @@
+lists:
+  - name: "discord"
+    length: 5
+    rules:
+      - "domain:discord.com:@ads"
+      - "domain:discord-alt.example"
+      - "full:attachments.example"
+      - "keyword:not-a-domain"
+      - "regexp:^example"
+  - name: "other"
+    length: 1
+    rules:
+      - "domain:chat.discord.com"

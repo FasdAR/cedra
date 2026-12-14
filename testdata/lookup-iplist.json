@@ -4,6 +4,7 @@
   "discord.com": {"name":"discord.com", "group":"discord", "domains":["discord.com"]},
   "discord.gg": {"name":"discord.gg", "group":"discord", "domains":["discord.gg"]},
   "discord.media": {"name":"discord.media", "group":"discord", "domains":["discord.media"]},
+  "bbc.com": {"name":"bbc.com", "group":"bbc", "domains":["bbc.com", "_acme-challenge.bbc.com"]},
   "ai-one.example": {"name":"ai-one.example", "group":"ai", "domains":["ai-one.example"]},
   "ai-two.example": {"name":"ai-two.example", "group":"ai", "domains":["ai-two.example"]},
   "ungrouped.example": {"name":"ungrouped.example", "domains":["ungrouped.example"]}

@@ -91,6 +91,9 @@ func TestLookupResolvesEachSourceIndependently(t *testing.T) {
 		{"messengers", cedra.SourceIPList, cedra.Domains, []string{"facebook.com", "t.me", "telegram.org"}},
 		{"discord", cedra.SourceIPList, cedra.Domains, discord},
 		{"DISCORD.COM.", cedra.SourceAll, cedra.Domains, discord},
+		{"bbc", cedra.SourceAll, cedra.Domains, []string{"bbc.co.uk", "bbc.com"}},
+		{"bbc", cedra.SourceIPList, cedra.Domains, []string{"bbc.com"}},
+		{"edge.bbc", cedra.SourceV2Fly, cedra.Domains, []string{"bbc.co.uk", "bbc.com"}},
 		{"ai", cedra.SourceV2Fly, cedra.Domains, nil},
 		{"ai", cedra.SourceAll, cedra.Domains, []string{"ai-one.example", "ai-two.example"}},
 		{"nottelegram", cedra.SourceIPList, cedra.Domains, nil},
@@ -136,7 +139,7 @@ func TestSourceServicesListsIPListGroupsAndSites(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := reopen(t, dir).SourceServices(cedra.SourceIPList)
-	want := []string{"ai", "ai-one.example", "ai-two.example", "discord", "discord.com", "discord.gg", "discord.media", "facebook.com", "messengers", "telegram.org", "ungrouped.example"}
+	want := []string{"ai", "ai-one.example", "ai-two.example", "bbc", "bbc.com", "discord", "discord.com", "discord.gg", "discord.media", "facebook.com", "messengers", "telegram.org", "ungrouped.example"}
 	if err != nil || !slices.Equal(got, want) {
 		t.Fatalf("SourceServices = %v, %v; want %v", got, err, want)
 	}

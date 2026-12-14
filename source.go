@@ -63,5 +63,9 @@ func (r *serviceRecord) addDomain(value string, suffix bool) {
 		return
 	}
 	r.rules = append(r.rules, domainRule{name: domain, suffix: suffix})
-	r.values[Domains] = append(r.values[Domains], domain)
+	// Keep the rule for matching even if it is not a domain to return.
+	dot := strings.LastIndexByte(domain, '.')
+	if dot > 0 && dot < len(domain)-1 && !strings.HasPrefix(domain, "_") {
+		r.values[Domains] = append(r.values[Domains], domain)
+	}
 }

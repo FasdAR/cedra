@@ -7,6 +7,12 @@ lists:
     length: 1
     rules:
       - "domain:discord.com"
+  - name: "bbc"
+    length: 3
+    rules:
+      - "domain:bbc"
+      - "domain:bbc.co.uk"
+      - "domain:bbc.com"
   - name: "category-messengers"
     length: 2
     rules:

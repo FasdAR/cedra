@@ -35,6 +35,8 @@ fmt.Println(domains)
 
 On subsequent runs, call `Open` with the same directory and then `Lookup` directly. `SourceTypes` lists a source's capabilities even before syncing. `SourceServices` returns one sorted, deduplicated list: iplist group and site names (such as `discord` and `discord.com`), or v2fly list names. `ServiceTypes` lists the types actually available for a particular service name or domain. Use `SourceAll` with `Lookup`, `SourceServices`, or `ServiceTypes` to search all sources; an empty source is invalid. Only `SourceTypes` requires a specific source.
 
+`Lookup` with `Domains` omits single-label names such as `bbc` and names starting with an underscore such as `_acme-challenge.bbc.com`. You can still search by service name, for example `bbc`.
+
 The `DataKind` constants are `Domains`, `IPv4`, `IPv6`, `CIDR4`, `CIDR6`, `IPs` (both address families), and `CIDRs` (both prefix families). Results are sorted and deduplicated and contain no source metadata. Different overlapping prefixes remain distinct.
 
 Each source resolves a query independently:

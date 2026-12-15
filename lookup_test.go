@@ -28,6 +28,10 @@ func syncFixtures(t *testing.T) string {
 	return dir
 }
 
+func singleLookupMatches(got []cedra.LookupResult, name string, want []string) bool {
+	return len(got) == 1 && got[0].Service == name && got[0].Values != nil && slices.Equal(got[0].Values, want)
+}
+
 func TestLookupOffline(t *testing.T) {
 	client := reopen(t, syncFixtures(t))
 	domains := []string{"attachments.example", "discord-alt.example", "discord.com"}
@@ -56,11 +60,68 @@ func TestLookupOffline(t *testing.T) {
 		{"unsupported type in selected source", "discord", cedra.IPs, cedra.SourceV2Fly, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := client.Lookup(tc.query, tc.kind, tc.source)
-			if err != nil || got == nil || !slices.Equal(got, tc.want) {
-				t.Fatalf("Lookup = %#v, %v; want %v", got, err, tc.want)
+			got, err := client.Lookup([]string{tc.query}, tc.kind, tc.source)
+			if err != nil || !singleLookupMatches(got, tc.query, tc.want) {
+				t.Fatalf("Lookup = %#v, %v; want %q: %v", got, err, tc.query, tc.want)
 			}
 		})
+	}
+}
+
+func TestLookupBatch(t *testing.T) {
+	dir := t.TempDir()
+	client := fixtureClient(t, dir, map[cedra.Source]fixtureResponse{
+		cedra.SourceIPList: {200, readFile(t, "testdata/batch-iplist.json")},
+		cedra.SourceV2Fly:  {200, readFile(t, "testdata/batch-v2fly.yml")},
+	})
+	if err := client.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	client = reopen(t, dir)
+	names := []string{"beta", " ALPHA ", "alpha", "unknown", "beta"}
+	betaDomains := []string{"api.www.x.ai", "beta.example", "example.co.uk", "www2.x.ai", "x.ai"}
+	alphaDomains := []string{"api.x.ai", "x.ai"}
+	betaIPs := []string{"192.0.2.1", "192.0.2.2"}
+	alphaIPs := []string{"192.0.2.1"}
+	betaCIDRs := []string{"192.0.2.0/24", "198.51.100.0/24"}
+	alphaCIDRs := []string{"192.0.2.0/24"}
+	for _, tc := range []struct {
+		name   string
+		query  []string
+		kind   cedra.DataKind
+		source cedra.Source
+		want   [][]string
+	}{
+		{"domains", names, cedra.Domains, cedra.SourceAll, [][]string{betaDomains, alphaDomains, alphaDomains, nil, betaDomains}},
+		{"filtered domains", names, cedra.Domains, cedra.SourceIPList, [][]string{{"beta.example", "x.ai"}, alphaDomains, alphaDomains, nil, {"beta.example", "x.ai"}}},
+		{"IPs", names, cedra.IPs, cedra.SourceAll, [][]string{betaIPs, alphaIPs, alphaIPs, nil, betaIPs}},
+		{"CIDRs", names, cedra.CIDRs, cedra.SourceAll, [][]string{betaCIDRs, alphaCIDRs, alphaCIDRs, nil, betaCIDRs}},
+		{"exact www query", []string{"www.x.ai"}, cedra.Domains, cedra.SourceV2Fly, [][]string{{"api.www.x.ai", "example.co.uk", "www2.x.ai", "x.ai"}}},
+		{"www is the domain name", []string{"www.ai"}, cedra.Domains, cedra.SourceV2Fly, [][]string{{"www.ai"}}},
+		{"www is not removed from rules", []string{"x.ai"}, cedra.Domains, cedra.SourceV2Fly, [][]string{nil}},
+		{"unmatched queries", []string{"unknown", "not-found"}, cedra.Domains, cedra.SourceAll, [][]string{nil, nil}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			queries := slices.Clone(tc.query)
+			got, err := client.Lookup(tc.query, tc.kind, tc.source)
+			if err != nil || len(got) != len(queries) {
+				t.Fatalf("Lookup(%q) = %#v, %v; want %d groups", queries, got, err, len(queries))
+			}
+			for i, group := range got {
+				if group.Service != queries[i] || group.Values == nil || !slices.Equal(group.Values, tc.want[i]) {
+					t.Errorf("group %d = %#v; want %q: %v", i, group, queries[i], tc.want[i])
+				}
+			}
+		})
+	}
+	if !slices.Equal(names, []string{"beta", " ALPHA ", "alpha", "unknown", "beta"}) {
+		t.Errorf("Lookup modified input: %q", names)
+	}
+	for _, query := range [][]string{nil, {}, {"alpha", " "}} {
+		got, err := client.Lookup(query, cedra.Domains, cedra.SourceAll)
+		if got != nil || !errors.Is(err, cedra.ErrInvalidQuery) {
+			t.Errorf("Lookup(%#v) = %#v, %v; want nil, ErrInvalidQuery", query, got, err)
+		}
 	}
 }
 
@@ -99,9 +160,9 @@ func TestLookupResolvesEachSourceIndependently(t *testing.T) {
 		{"nottelegram", cedra.SourceIPList, cedra.Domains, nil},
 	} {
 		t.Run(tc.query+"/"+string(tc.source)+"/"+string(tc.kind), func(t *testing.T) {
-			got, err := client.Lookup(tc.query, tc.kind, tc.source)
-			if err != nil || !slices.Equal(got, tc.want) {
-				t.Fatalf("Lookup = %v, %v; want %v", got, err, tc.want)
+			got, err := client.Lookup([]string{tc.query}, tc.kind, tc.source)
+			if err != nil || !singleLookupMatches(got, tc.query, tc.want) {
+				t.Fatalf("Lookup = %#v, %v; want %q: %v", got, err, tc.query, tc.want)
 			}
 		})
 	}
@@ -112,9 +173,9 @@ func TestLookupReadsUpdatedSnapshot(t *testing.T) {
 	client := reopen(t, dir)
 	checkDomains := func(want []string) {
 		t.Helper()
-		got, err := client.Lookup("discord", cedra.Domains, cedra.SourceIPList)
-		if err != nil || !slices.Equal(got, want) {
-			t.Fatalf("Lookup = %v, %v; want %v", got, err, want)
+		got, err := client.Lookup([]string{"discord"}, cedra.Domains, cedra.SourceIPList)
+		if err != nil || !singleLookupMatches(got, "discord", want) {
+			t.Fatalf("Lookup = %#v, %v; want discord: %v", got, err, want)
 		}
 	}
 	checkDomains([]string{"discord.com"})
@@ -184,19 +245,19 @@ func TestPublicDiscovery(t *testing.T) {
 			t.Errorf("SourceTypes(%q): %v", source, err)
 		}
 	}
-	if _, err := client.Lookup("discord", cedra.Domains, ""); !errors.Is(err, cedra.ErrUnknownSource) {
+	if _, err := client.Lookup([]string{"discord"}, cedra.Domains, ""); !errors.Is(err, cedra.ErrUnknownSource) {
 		t.Errorf("Lookup with empty source: %v", err)
 	}
 	if _, err := client.ServiceTypes("discord", ""); !errors.Is(err, cedra.ErrUnknownSource) {
 		t.Errorf("ServiceTypes with empty source: %v", err)
 	}
-	if _, err := client.Lookup("discord", cedra.Domains, "unknown"); !errors.Is(err, cedra.ErrUnknownSource) {
+	if _, err := client.Lookup([]string{"discord"}, cedra.Domains, "unknown"); !errors.Is(err, cedra.ErrUnknownSource) {
 		t.Errorf("unknown source: %v", err)
 	}
-	if _, err := client.Lookup("discord", "unknown", cedra.SourceAll); !errors.Is(err, cedra.ErrInvalidQuery) {
+	if _, err := client.Lookup([]string{"discord"}, "unknown", cedra.SourceAll); !errors.Is(err, cedra.ErrInvalidQuery) {
 		t.Errorf("unknown type: %v", err)
 	}
-	if _, err := client.Lookup(" ", cedra.Domains, cedra.SourceAll); !errors.Is(err, cedra.ErrInvalidQuery) {
+	if _, err := client.Lookup([]string{" "}, cedra.Domains, cedra.SourceAll); !errors.Is(err, cedra.ErrInvalidQuery) {
 		t.Errorf("empty query: %v", err)
 	}
 	if err := os.Remove(filepath.Join(dir, "v2fly.yml")); err != nil {
@@ -206,10 +267,10 @@ func TestPublicDiscovery(t *testing.T) {
 	if _, err := client.SourceServices(cedra.SourceAll); !errors.Is(err, cedra.ErrSnapshotMissing) {
 		t.Errorf("SourceServices with missing v2fly snapshot: %v", err)
 	}
-	if _, err := client.Lookup("discord", cedra.Domains, cedra.SourceAll); !errors.Is(err, cedra.ErrSnapshotMissing) {
-		t.Errorf("missing v2fly snapshot: %v", err)
+	if got, err := client.Lookup([]string{"discord", "other"}, cedra.Domains, cedra.SourceAll); got != nil || !errors.Is(err, cedra.ErrSnapshotMissing) {
+		t.Errorf("missing v2fly snapshot: got %#v, %v; want nil, ErrSnapshotMissing", got, err)
 	}
-	if got, err := client.Lookup("discord", cedra.Domains, cedra.SourceIPList); err != nil || !slices.Equal(got, []string{"discord.com"}) {
+	if got, err := client.Lookup([]string{"discord"}, cedra.Domains, cedra.SourceIPList); err != nil || !singleLookupMatches(got, "discord", []string{"discord.com"}) {
 		t.Errorf("filtered lookup without v2fly snapshot = %v, %v", got, err)
 	}
 }
@@ -221,8 +282,8 @@ func TestSyncReopensPreviousSnapshot(t *testing.T) {
 	if err := fixtureClient(t, dir, responses).Sync(t.Context()); err == nil {
 		t.Fatal("invalid refresh succeeded")
 	}
-	got, err := reopen(t, dir).Lookup("discord", cedra.Domains, cedra.SourceV2Fly)
-	if err != nil || !slices.Equal(got, []string{"attachments.example", "discord-alt.example", "discord.com"}) {
+	got, err := reopen(t, dir).Lookup([]string{"discord"}, cedra.Domains, cedra.SourceV2Fly)
+	if err != nil || !singleLookupMatches(got, "discord", []string{"attachments.example", "discord-alt.example", "discord.com"}) {
 		t.Fatalf("lookup after failed refresh = %v, %v", got, err)
 	}
 }

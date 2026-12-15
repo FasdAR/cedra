@@ -1,0 +1,12 @@
+lists:
+  - name: beta
+    length: 4
+    rules:
+      - "full:www.x.ai"
+      - "full:www.example.co.uk"
+      - "full:api.www.x.ai"
+      - "full:www2.x.ai"
+  - name: www-label
+    length: 1
+    rules:
+      - "full:www.ai"

@@ -19,17 +19,12 @@ func main() {
 		log.Printf("Sync: %v", err)
 	}*/
 
-	/*
-		values, err := client.Lookup("telegram", cedra.CIDR6, cedra.SourceAll)
-		if err == nil {
-			for _, item := range values {
-				fmt.Printf("\"%s\",\n", item)
-			}
-		}*/
-
-	sevices, err := client.SourceTypes(cedra.SourceIPList)
-	for _, item := range sevices {
-		fmt.Printf("%s\n", item)
+	results, err := client.Lookup([]string{"discord", "telegram.org"}, cedra.Domains, cedra.SourceAll)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, result := range results {
+		fmt.Printf("%s: %v\n", result.Service, result.Values)
 	}
 }
 

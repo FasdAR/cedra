@@ -6,8 +6,17 @@ import (
 	"strings"
 )
 
-// Lookup returns sorted, unique values for a service name or domain. Use SourceAll to search all sources.
-func (c *Client) Lookup(name string, kind DataKind, source Source) ([]string, error) {
+// LookupResult contains the original query and its sorted, unique values.
+// Values is empty when the query has no values of the requested kind.
+type LookupResult struct {
+	Service string
+	Values  []string
+}
+
+// Lookup returns one result per name or domain in the non-empty input slice, in input order.
+// A single leading "www." is removed from domain results if at least two labels remain.
+// Use SourceAll to search all sources.
+func (c *Client) Lookup(names []string, kind DataKind, source Source) ([]LookupResult, error) {
 	kinds := []DataKind{kind}
 	switch kind {
 	case Domains, IPv4, IPv6, CIDR4, CIDR6:
@@ -18,19 +27,50 @@ func (c *Client) Lookup(name string, kind DataKind, source Source) ([]string, er
 	default:
 		return nil, fmt.Errorf("%w: unknown data type %q", ErrInvalidQuery, kind)
 	}
-	records, err := c.findRecords(name, source)
+	if len(names) == 0 {
+		return nil, fmt.Errorf("%w: service name or domain required", ErrInvalidQuery)
+	}
+	queries := make([]string, len(names))
+	for i, name := range names {
+		query := normalizeDomain(name)
+		if query == "" {
+			return nil, fmt.Errorf("%w: service name or domain required", ErrInvalidQuery)
+		}
+		queries[i] = query
+	}
+	selected, err := selectSources(source)
 	if err != nil {
 		return nil, err
 	}
-	unique := make(map[string]struct{})
-	for _, record := range records {
-		for _, kind := range kinds {
-			for _, value := range record.values[kind] {
-				unique[value] = struct{}{}
+	matches := make([]map[string]struct{}, len(queries))
+	for i := range matches {
+		matches[i] = make(map[string]struct{})
+	}
+	for _, id := range selected {
+		snap, err := c.loadSnapshot(id)
+		if err != nil {
+			return nil, err
+		}
+		for i, query := range queries {
+			for _, record := range sources[id].lookup(snap, query) {
+				for _, kind := range kinds {
+					for _, value := range record.values[kind] {
+						if kind == Domains {
+							if rest, ok := strings.CutPrefix(value, "www."); ok && strings.IndexByte(rest, '.') > 0 {
+								value = rest
+							}
+						}
+						matches[i][value] = struct{}{}
+					}
+				}
 			}
 		}
 	}
-	return sortedKeys(unique), nil
+	results := make([]LookupResult, len(names))
+	for i, name := range names {
+		results[i] = LookupResult{Service: name, Values: sortedKeys(matches[i])}
+	}
+	return results, nil
 }
 
 // SourceServices returns sorted, unique service names. Use SourceAll to combine

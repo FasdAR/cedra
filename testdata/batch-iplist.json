@@ -1,0 +1,14 @@
+{
+  "alpha.example": {
+    "group": "alpha",
+    "domains": ["x.ai", "api.x.ai"],
+    "ip4": ["192.0.2.1"],
+    "cidr4": ["192.0.2.0/24"]
+  },
+  "beta.example": {
+    "group": "beta",
+    "domains": ["beta.example", "x.ai"],
+    "ip4": ["192.0.2.1", "192.0.2.2"],
+    "cidr4": ["192.0.2.0/24", "198.51.100.0/24"]
+  }
+}
